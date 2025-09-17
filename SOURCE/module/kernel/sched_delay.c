@@ -66,8 +66,8 @@ static unsigned long *get_last_queued_addr(struct task_struct *p)
 #else
 #if  defined(CENTOS_8U)
 #define diag_last_queued rh_reserved2
-#elif defined(ALIOS_5000)
-#define diag_last_queued ali_diag_reserved3
+#elif KERNEL_VERSION(5, 10, 134) <= LINUX_VERSION_CODE
+#define diag_last_queued ck_reserved3
 #elif KERNEL_VERSION(4, 9, 0) <= LINUX_VERSION_CODE
 #define diag_last_queued ali_reserved3
 #elif KERNEL_VERSION(3, 10, 0) <= LINUX_VERSION_CODE

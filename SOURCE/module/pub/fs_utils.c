@@ -158,7 +158,15 @@ void *for_each_files_task(struct task_struct *tsk,
 
 	rcu_read_lock();
 	for (fd = 0; fd < files_fdtable(files)->max_fds; fd++) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 134)
 		file = fcheck_files(files, fd);
+#else
+		rcu_read_lock();
+		file = files_lookup_fd_rcu(files, fd);
+		if (file)
+			get_file(file);
+		rcu_read_unlock();
+#endif
 		if (!file)
 			continue;
 

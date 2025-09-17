@@ -48,7 +48,11 @@
  */
 #else
 
-#if KERNEL_VERSION(4, 9, 0) <= LINUX_VERSION_CODE
+#if KERNEL_VERSION(5, 10, 134) <= LINUX_VERSION_CODE
+#define diag_record_stamp ck_reserved5
+#define diag_exec ck_reserved6
+#define diag_wild ck_reserved8
+#elif KERNEL_VERSION(4, 9, 0) <= LINUX_VERSION_CODE
 #define diag_record_stamp ali_reserved5
 #define diag_exec ali_reserved6
 #define diag_wild ali_reserved8

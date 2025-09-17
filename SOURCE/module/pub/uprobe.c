@@ -44,7 +44,15 @@ int hook_uprobe(int fd, loff_t offset, struct diag_uprobe *diag_uprobe)
 	if (!files)
 		goto out;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 134)
 	file = fcheck_files(files, fd);
+#else
+	rcu_read_lock();
+	file = files_lookup_fd_rcu(files, fd);
+	if (file)
+		get_file(file);
+	rcu_read_unlock();
+#endif
 	if (!file)
 		goto out_put;
 

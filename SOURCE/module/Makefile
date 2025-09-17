@@ -69,7 +69,7 @@ ifneq ($(findstring el7.x86_64,$(KERNEL_BUILD_PATH)),)
 	endif
 endif
 
-ifneq ($(findstring alios7.x86_64,$(KERNEL_BUILD_PATH)),)
+ifneq ($(findstring al8.x86_64,$(KERNEL_BUILD_PATH)),)
 	DIAG_EXTRA_CFLAGS += -DALIOS_7U
 
 	ifneq ($(findstring ali2016,$(KERNEL_BUILD_PATH)),)

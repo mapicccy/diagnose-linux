@@ -46,6 +46,8 @@ struct diag_sys_delay_settings sys_delay_settings = {
 };
 
 static unsigned int sys_delay_alloced;
+/* value=1,means has __cond_resched;value=2,means has _cond_resched; */
+static unsigned int cond_resched_type;
 static struct kprobe kprobe_kvm_check_async_pf_completion;
 
 static struct diag_variant_buffer sys_delay_variant_buffer;
@@ -107,7 +109,12 @@ static inline void preempt_latency_start(int val) { }
 static inline void preempt_latency_stop(int val) { }
 static void (*orig___schedule)(bool preempt);
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 134)
+DEFINE_ORIG_FUNC(int, __cond_resched, 1, void *, x);
 DEFINE_ORIG_FUNC(int, _cond_resched, 1, void *, x);
+#else
+DEFINE_ORIG_FUNC(int, _cond_resched, 1, void *, x);
+#endif
 
 static void preempt_schedule_common(void)
 {
@@ -138,6 +145,40 @@ static void preempt_schedule_common(void)
 	} while (need_resched());
 }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 134)
+int new___cond_resched(void *x)
+{
+	if (1 != cond_resched_type)
+		return 0;
+
+	update_sched_time();
+
+	if (should_resched(0)) {
+		atomic64_inc_return(&diag_nr_running);
+		preempt_schedule_common();
+		atomic64_dec_return(&diag_nr_running);
+		return 1;
+	}
+	return 0;
+}
+
+int new__cond_resched(void *x)
+{
+	if (2 != cond_resched_type)
+		return 0;
+
+	update_sched_time();
+
+	if (should_resched(0)) {
+		atomic64_inc_return(&diag_nr_running);
+		preempt_schedule_common();
+		atomic64_dec_return(&diag_nr_running);
+		return 1;
+	}
+	return 0;
+}
+
+#else
 int new__cond_resched(void *x)
 {
 	update_sched_time();
@@ -153,6 +194,7 @@ int new__cond_resched(void *x)
 	}
 	return 0;
 }
+#endif
 #endif
 
 #if KERNEL_VERSION(4, 9, 0) <= LINUX_VERSION_CODE
@@ -299,7 +341,6 @@ static int kprobe_kvm_check_async_pf_completion_pre(struct kprobe *p, struct pt_
 static int __activate_sys_delay(void)
 {
 	int ret = 0;
-
 	clean_data();
 
 	ret = alloc_diag_variant_buffer(&sys_delay_variant_buffer);
@@ -307,7 +348,15 @@ static int __activate_sys_delay(void)
 		goto out_variant_buffer;
 	sys_delay_alloced = 1;
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 134)
+	if (1 == cond_resched_type) {
+		JUMP_CHECK(__cond_resched);
+	} else if (2 == cond_resched_type) {
+		JUMP_CHECK(_cond_resched);
+	}
+#else
 	JUMP_CHECK(_cond_resched);
+#endif
 
 	msleep(10);
 
@@ -328,7 +377,15 @@ static int __activate_sys_delay(void)
 
 	get_online_cpus();
 	mutex_lock(orig_text_mutex);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 134)
+	if (1 == cond_resched_type) {
+		JUMP_INSTALL(__cond_resched);
+	} else if (2 == cond_resched_type) {
+		JUMP_INSTALL(_cond_resched);
+	}
+#else
 	JUMP_INSTALL(_cond_resched);
+#endif
 	mutex_unlock(orig_text_mutex);
 	put_online_cpus();
 
@@ -364,7 +421,15 @@ static void __deactivate_sys_delay(void)
 
 	get_online_cpus();
 	mutex_lock(orig_text_mutex);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 134)
+	if (1 == cond_resched_type) {
+		JUMP_REMOVE(__cond_resched);
+	} else if (2 == cond_resched_type) {
+		JUMP_REMOVE(_cond_resched);
+	}
+#else
 	JUMP_REMOVE(_cond_resched);
+#endif
 	mutex_unlock(orig_text_mutex);
 	put_online_cpus();
 
@@ -507,19 +572,40 @@ long diag_ioctl_sys_delay(unsigned int cmd, unsigned long arg)
 
 static int lookup_syms(void)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 134)
+	orig___cond_resched = (void *)diag_kallsyms_lookup_name("__cond_resched");
+	if (orig___cond_resched) {
+		cond_resched_type = 1;
+		LOOKUP_SYMS(__cond_resched);
+	} else {
+		orig__cond_resched = (void *)diag_kallsyms_lookup_name("_cond_resched");
+		if (orig__cond_resched) {
+			cond_resched_type = 2;
+			LOOKUP_SYMS(_cond_resched);
+		}
+	}
+#else
 	LOOKUP_SYMS(_cond_resched);
-#if KERNEL_VERSION(4, 4, 0) <= LINUX_VERSION_CODE
+#endif
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 0)
 	LOOKUP_SYMS(__schedule);
 #else
 	LOOKUP_SYMS(__cond_resched);
 #endif
-
 	return 0;
 }
 
 static void jump_init(void)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 134)
+	if (1 == cond_resched_type) {
+		JUMP_INIT(__cond_resched);
+	} else if (2 == cond_resched_type) {
+		JUMP_INIT(_cond_resched);
+	}
+#else
 	JUMP_INIT(_cond_resched);
+#endif
 }
 
 int diag_sys_delay_init(void)
