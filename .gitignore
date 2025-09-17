@@ -2,12 +2,16 @@
 *.o
 *.cmd
 *.so
+*.lo
+*.os
 *.ko
+*.m4
 *.mod.c
 *.mk
 *.symvers
 *.order
 *.o.ur-safe
+deps/*
 /SOURCE/module/.tmp_versions
 /rpmbuild/RPMS
 /rpmbuild/diagnose-tools.spec
